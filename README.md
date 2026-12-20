@@ -4,7 +4,7 @@ BorrowBase helps a small team lend shared cameras, laptops and other equipment. 
 
 ![BorrowBase dashboard with pending requests, inventory and due dates](docs/dashboard.png)
 
-[View the mobile layout](docs/mobile.png)
+[Watch the 30-second walkthrough](https://mrud10.github.io/BorrowBase/) · [Download MP4](https://raw.githubusercontent.com/Mrud10/BorrowBase/main/docs/walkthrough.mp4) · [Mobile layout](docs/mobile.png)
 
 ## Run a local demo
 
@@ -20,7 +20,7 @@ Open [BorrowBase](http://127.0.0.1:3000). The first run downloads MongoDB if it 
 1. Choose **Member demo** and open Equipment. Find an available asset without an existing request, select Request and enter a purpose and duration of 1–30 days.
 2. Sign out using the icon beside your name and choose **Admin demo**. Open Requests, review the purpose and approve. This starts the loan immediately and rejects competing requests.
 3. Open Active loans and record a return with **Needs repair**. Check History and confirm that the equipment cannot be borrowed. Edit its condition to Good once repaired.
-4. Try adding an item with a duplicate asset ID. The form should stay open and explain the conflict.
+4. Try adding an item with a duplicate asset ID. The form should stay open and explain the conflict. Filter the catalogue and choose **Export CSV** to download only the visible equipment.
 
 ## Use your own database
 
@@ -50,7 +50,7 @@ Use a MongoDB Atlas cluster or a local replica set with transaction support. A s
 ## Verification
 
 - `npm test` starts an isolated MongoDB replica set and HTTP server. It verifies registration, permissions, member privacy, invalid durations, duplicate requests, concurrent approval, repair, archival and logout.
-- With the local demo running and Microsoft Edge installed, run `node scripts/browser.js` in another terminal. Playwright creates a test item, switches roles, requests, approves, returns and archives it. It verifies mobile navigation and captures the screenshots above. Each run leaves a returned loan in demo history.
+- Run `npm run test:browser` with Microsoft Edge installed. Playwright builds the client and starts an isolated demo. It creates an item, switches roles, requests, approves, returns, exports and archives it, then checks mobile navigation. Set BROWSER_CHANNEL to chrome to use Chrome instead. Set SCREENSHOTS=1 to refresh the images in docs.
 - Run `npm run build` after client changes and refresh the browser. Restart the server for API changes.
 
 ## Limitations
