@@ -1,0 +1,36 @@
+{
+  "name": "borrowbase",
+  "private": true,
+  "overrides": {
+    "mongodb-memory-server-core": {
+      "mongodb": "7.9.1"
+    }
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "vite build",
+    "demo": "npm run build && node server/demo.js",
+    "start": "node --env-file-if-exists=.env server/start.js",
+    "test": "node --test server/*.test.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mongoose": "^9.0.0",
+    "bcryptjs": "^3.0.2",
+    "jsonwebtoken": "^9.0.2",
+    "cookie-parser": "^1.4.7",
+    "zod": "^4.0.0",
+    "lucide-react": "^0.545.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.0",
+    "mongodb-memory-server-core": "^11.0.0",
+    "playwright-core": "^1.56.0",
+    "prettier": "^3.6.0"
+  }
+}

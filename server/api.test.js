@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import mongoose from "mongoose";
+import { connect, User, Equipment, Loan } from "./models.js";
+import { createApp } from "./app.js";
+import { once } from "node:events";
+
+test("Member and admin lifecycle against MongoDB", async (t) => {
+  const db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  t.after(async () => {
+    await mongoose.disconnect();
+    await db.stop();
+  });
+  await connect(db.getUri("testing"));
+  const server = createApp("test".repeat(10)).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  function client() {
+    let cookie = "";
+    return async (path, body, status = 200, method = body ? "POST" : "GET") => {
+      const res = await fetch(
+        "http://127.0.0.1:" + server.address().port + "/api/" + path,
+        {
+          method,
+          headers: { cookie, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      cookie = res.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+      const data = await res.json();
+      if (status) assert.equal(res.status, status, JSON.stringify(data));
+      return status ? data : res.status;
+    };
+  }
+  const admin = client(),
+    a = client(),
+    b = client();
+  await a("workspace", undefined, 401);
+  for (const [i, call] of [admin, a, b].entries()) {
+    const email = i + "@example.org",
+      password = "password1";
+    await call(
+      "register",
+      { name: "Test", email, password, role: "admin" },
+      201,
+    );
+    if (i === 0) await User.updateOne({ email }, { role: "admin" });
+    await call("login", { email, password });
+  }
+  const asset = {
+    name: "Camera",
+    assetId: "C1",
+    category: "Media",
+    condition: "Good",
+  };
+  await a("equipment", asset, 403);
+  const { _id: equipment } = await admin("equipment", asset, 201);
+  await admin("equipment", asset, 409);
+  const req = { equipment, purpose: "Photography", days: 2 };
+  await a("loans", { ...req, days: -1 }, 400);
+  const first = await a("loans", req, 201);
+  await a("loans", req, 409);
+  assert.equal((await b("workspace")).loans.length, 0);
+  const second = await b("loans", req, 201);
+  await admin("equipment/" + equipment, { archived: true }, 409, "PATCH");
+  await a("loans/" + first._id, { action: "approve" }, 403, "PATCH");
+  await t.test(
+    "concurrent approvals yield exactly one active loan",
+    async () => {
+      const codes = await Promise.all(
+        [first, second].map((l) =>
+          admin("loans/" + l._id, { action: "approve" }, 0, "PATCH"),
+        ),
+      );
+      assert.deepEqual(codes.sort(), [200, 409]);
+      assert.equal(await Loan.countDocuments({ status: "Active" }), 1);
+      assert.equal(await Loan.countDocuments({ status: "Rejected" }), 1);
+      assert.equal((await Equipment.findById(equipment)).busy, true);
+    },
+  );
+  const active = await Loan.findOne({ status: "Active" });
+  await b("loans", req, 409);
+  const path = "loans/" + active.id;
+  const ret = { action: "return", condition: "Needs repair" };
+  await admin(path, ret, 200, "PATCH");
+  await admin(path, ret, 409, "PATCH");
+  await a("loans", req, 409);
+  await admin("equipment/" + equipment, asset, 200, "PATCH");
+  const fresh = await a("loans", req, 201);
+  await admin("loans/" + fresh._id, { action: "reject" }, 200, "PATCH");
+  await admin("equipment/" + equipment, { archived: true }, 200, "PATCH");
+  assert.equal((await a("workspace")).equipment.length, 0);
+  await a("logout", {});
+  await a("workspace", undefined, 401);
+});
