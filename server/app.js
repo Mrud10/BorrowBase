@@ -6,10 +6,16 @@ import { z } from "zod";
 import { User, Loan, Equipment } from "./models.js";
 import { requestLoan, transition, updateAsset, fail } from "./lending.js";
 
-const field = (max) => z.string().trim().min(1).max(max);
+const field = (max) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[^\x00-\x1F\x7F]+$/, "Enter a single line of text.");
 const id = z.string().regex(/^[a-f0-9]{24}$/i, "Invalid identifier");
 const credentials = z.object({
-  email: z.email().max(254).toLowerCase(),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   password: z
     .string()
     .min(8)
@@ -124,8 +130,8 @@ export function createApp(secret, demo = false) {
   api.patch("/loans/:id", admin, async (req, res) => {
     const data = z
       .discriminatedUnion("action", [
-        z.object({ action: z.literal("return"), condition }),
-        z.object({ action: z.enum(["approve", "reject"]) }),
+        z.strictObject({ action: z.literal("return"), condition }),
+        z.strictObject({ action: z.enum(["approve", "reject"]) }),
       ])
       .parse(req.body);
     res.json(
@@ -137,18 +143,22 @@ export function createApp(secret, demo = false) {
   app.use((err, req, res, next) => {
     if (err instanceof z.ZodError) {
       const issue = err.issues[0];
-      return res
-        .status(400)
-        .json({
-          message: [issue.path.join("."), issue.message]
-            .filter(Boolean)
-            .join(" — "),
-        });
+      return res.status(400).json({
+        message: [issue.path.join("."), issue.message]
+          .filter(Boolean)
+          .join(" — "),
+      });
     }
     if (err.code === 11000)
       return res
         .status(409)
-        .json({ message: "This email, asset ID or request already exists." });
+        .json({
+          message: err.keyPattern?.email
+            ? "This email is already registered."
+            : err.keyPattern?.assetId
+              ? "This asset ID is already in use."
+              : "A request for this item already exists.",
+        });
     if (err.httpStatus)
       return res.status(err.httpStatus).json({ message: err.message });
     if (err.status === 400 || err.status === 413)

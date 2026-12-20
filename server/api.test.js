@@ -55,11 +55,48 @@ test("Member and admin lifecycle against MongoDB", async (t) => {
     condition: "Good",
   };
   await a("equipment", asset, 403);
+  await t.test(
+    "registration ignores privileged fields and never returns password hashes",
+    async () => {
+      const { user } = await a("workspace");
+      assert.equal(user.role, "member");
+      assert.equal("passwordHash" in user, false);
+      await a("login", { email: user.email, password: "wrong-password" }, 401);
+      await a(
+        "register",
+        { email: " 1@EXAMPLE.ORG ", password: "password1", name: "Other" },
+        409,
+      );
+    },
+  );
   const { _id: equipment } = await admin("equipment", asset, 201);
   await admin("equipment", asset, 409);
   const req = { equipment, purpose: "Photography", days: 2 };
   await a("loans", { ...req, days: -1 }, 400);
   const first = await a("loans", req, 201);
+  await t.test(
+    "invalid requests cannot change inventory or issue a pending loan",
+    async () => {
+      await admin("equipment", { ...asset, name: "two\nlines" }, 400);
+      await a("loans", { ...req, days: 31 }, 400);
+      await a("loans", { ...req, purpose: "  " }, 400);
+      await a("loans", { ...req, equipment: "invalid" }, 400);
+      await admin(
+        "loans/" + first._id,
+        { action: "approve", days: 90 },
+        400,
+        "PATCH",
+      );
+      await admin(
+        "loans/" + first._id,
+        { action: "return", condition: "Good" },
+        409,
+        "PATCH",
+      );
+      assert.equal((await Loan.findById(first._id)).status, "Pending");
+      assert.equal((await Equipment.findById(equipment)).busy, false);
+    },
+  );
   await a("loans", req, 409);
   assert.equal((await b("workspace")).loans.length, 0);
   const second = await b("loans", req, 201);
@@ -82,6 +119,16 @@ test("Member and admin lifecycle against MongoDB", async (t) => {
   const active = await Loan.findOne({ status: "Active" });
   await b("loans", req, 409);
   const path = "loans/" + active.id;
+  await t.test(
+    "active loans lock the asset and preserve the agreed period",
+    async () => {
+      assert.equal(active.dueDate - active.issuedAt, 2 * 86400000);
+      await admin("equipment/" + equipment, asset, 409, "PATCH");
+      await admin(path, { action: "return" }, 400, "PATCH");
+      await admin(path, { action: "reject" }, 409, "PATCH");
+      assert.equal((await Equipment.findById(equipment)).busy, true);
+    },
+  );
   const ret = { action: "return", condition: "Needs repair" };
   await admin(path, ret, 200, "PATCH");
   await admin(path, ret, 409, "PATCH");

@@ -10,12 +10,7 @@ import {
 } from "lucide-react";
 export const late = (l) =>
   l.status === "Active" && Date.parse(l.dueDate) < Date.now();
-export const status = (e) =>
-  e.busy
-    ? "On loan"
-    : e.condition === "Needs repair"
-      ? e.condition
-      : "Available";
+export { status } from "./inventory.js";
 export const date = (d) =>
   new Date(d).toLocaleDateString("en-US", {
     month: "short",
@@ -40,14 +35,14 @@ export function Brand() {
   );
 }
 export function Item({ item }) {
-  const Icon =
-    {
-      Cameras: Camera,
-      Computers: Laptop,
-      Audio: Mic,
-      Projection: Projector,
-      Lenses: Focus,
-    }[item.category] || Box;
+  const icons = {
+    Cameras: Camera,
+    Computers: Laptop,
+    Audio: Mic,
+    Projection: Projector,
+    Lenses: Focus,
+  };
+  const Icon = Object.hasOwn(icons, item.category) ? icons[item.category] : Box;
   return (
     <div className="item">
       <span className="tile">

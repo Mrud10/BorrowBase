@@ -12,6 +12,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "test:browser": "npm run build && node scripts/browser.js",
     "demo": "npm run build && node server/demo.js",
     "start": "node --env-file-if-exists=.env server/start.js",
     "test": "node --test server/*.test.js"

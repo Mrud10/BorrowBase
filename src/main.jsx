@@ -30,6 +30,7 @@ import {
   initials,
 } from "./shared";
 import { Login, Dialog } from "./Forms";
+import { downloadInventory } from "./inventory.js";
 import "./style.css";
 
 const pages = [
@@ -308,15 +309,26 @@ function Workspace({ user, equipment, loans, reload }) {
                     ". Here’s your lending overview."}
               </p>
             </div>
-            {add && (
-              <button onClick={() => open({ type: "Add equipment" })}>
-                <Plus size={18} />
-                Add equipment
-              </button>
-            )}
-            {!admin && !page && (
-              <button onClick={() => go(1)}>Browse equipment</button>
-            )}
+            <div className="row">
+              {admin && page === 1 && (
+                <button
+                  className="light"
+                  disabled={!items.length}
+                  onClick={() => downloadInventory(items)}
+                >
+                  Export CSV
+                </button>
+              )}
+              {add && (
+                <button onClick={() => open({ type: "Add equipment" })}>
+                  <Plus size={18} />
+                  Add equipment
+                </button>
+              )}
+              {!admin && !page && (
+                <button onClick={() => go(1)}>Browse equipment</button>
+              )}
+            </div>
           </div>
           {!page ? (
             <>

@@ -6,10 +6,11 @@ import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { connect, User, Equipment, Loan } from "./models.js";
 import { createApp } from "./app.js";
+const temporary = process.argv.includes("--temporary");
 const dbPath = resolve(".local/demo");
-mkdirSync(dbPath, { recursive: true });
+if (!temporary) mkdirSync(dbPath, { recursive: true });
 const db = await MongoMemoryReplSet.create({
-  instanceOpts: [{ dbPath, port: 27087 }],
+  instanceOpts: temporary ? [{}] : [{ dbPath, port: 27087 }],
   replSet: { count: 1, storageEngine: "wiredTiger" },
 });
 await connect(db.getUri("borrowbase"));
@@ -81,11 +82,16 @@ if (!(await User.exists({}))) {
   );
 }
 const app = createApp(randomBytes(32).toString("hex"), true);
-const server = app.listen(3000, "127.0.0.1", () =>
-  console.log("BorrowBase demo http://127.0.0.1:3000"),
-);
-process.once("SIGINT", async () => {
+const server = app.listen(temporary ? 0 : 3000, "127.0.0.1", () => {
+  const url = "http://127.0.0.1:" + server.address().port;
+  console.log("BorrowBase demo", url);
+  process.send?.(url);
+});
+async function shutdown() {
   server.close();
   await mongoose.disconnect();
-  await db.stop({ doCleanup: false });
-});
+  await db.stop({ doCleanup: temporary });
+  process.disconnect?.();
+}
+process.once("SIGINT", shutdown);
+if (temporary) process.once("message", shutdown);
