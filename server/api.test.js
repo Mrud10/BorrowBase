@@ -100,6 +100,22 @@ test("Member and admin lifecycle against MongoDB", async (t) => {
   await a("loans", req, 409);
   assert.equal((await b("workspace")).loans.length, 0);
   const second = await b("loans", req, 201);
+  await t.test(
+    "members see only their own request even for the same asset",
+    async () => {
+      for (const [client, own] of [
+        [a, first],
+        [b, second],
+      ]) {
+        const { loans, user } = await client("workspace");
+        assert.deepEqual(
+          loans.map((loan) => loan._id),
+          [own._id],
+        );
+        assert.equal(loans[0].borrower._id, user._id);
+      }
+    },
+  );
   await admin("equipment/" + equipment, { archived: true }, 409, "PATCH");
   await a("loans/" + first._id, { action: "approve" }, 403, "PATCH");
   await t.test(
@@ -110,7 +126,17 @@ test("Member and admin lifecycle against MongoDB", async (t) => {
           admin("loans/" + l._id, { action: "approve" }, 0, "PATCH"),
         ),
       );
-      assert.deepEqual(codes.sort(), [200, 409]);
+      assert.deepEqual([...codes].sort(), [200, 409]);
+      for (const [index, loan] of [first, second].entries()) {
+        const stored = await Loan.findById(loan._id);
+        assert.equal(
+          stored.status,
+          codes[index] === 200 ? "Active" : "Rejected",
+        );
+        assert.equal(stored.borrower.toString(), loan.borrower);
+        assert.equal(stored.equipment.toString(), equipment);
+        assert.equal(Boolean(stored.issuedAt), codes[index] === 200);
+      }
       assert.equal(await Loan.countDocuments({ status: "Active" }), 1);
       assert.equal(await Loan.countDocuments({ status: "Rejected" }), 1);
       assert.equal((await Equipment.findById(equipment)).busy, true);

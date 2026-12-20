@@ -100,7 +100,11 @@ export function Dialog({ modal, close, reload, notify }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
+    const opener = document.activeElement;
     ref.current.showModal();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
   }, []);
   const { type, item = {}, loan } = modal;
   const editing = ["Add equipment", "Edit equipment"].includes(type);
@@ -140,10 +144,14 @@ export function Dialog({ modal, close, reload, notify }) {
     }
   }
   return (
-    <dialog ref={ref} onCancel={close} aria-label={type}>
+    <dialog ref={ref} onClose={close} aria-label={type}>
       <div className="between">
         <h2>{type}</h2>
-        <button className="icon" aria-label="Close" onClick={close}>
+        <button
+          className="icon"
+          aria-label="Close"
+          onClick={() => ref.current.close()}
+        >
           <X size={19} />
         </button>
       </div>

@@ -29,6 +29,18 @@ try {
   await page.getByText("Inventory status").waitFor();
   if (process.env.SCREENSHOTS)
     await page.screenshot({ path: "docs/dashboard.png" });
+  const review = page
+    .getByRole("button", { name: "Review", exact: true })
+    .first();
+  await review.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.equal(
+    await review.evaluate((el) => el === document.activeElement),
+    true,
+  );
   await click("Review");
   await page.getByText("Approve", { exact: true }).waitFor();
   await click("Close");
@@ -57,6 +69,32 @@ try {
   await click("Record return");
   await row().waitFor({ state: "hidden" });
   await click("Equipment");
+  for (const [index, name] of [
+    'Drill, "Pro"',
+    "=SUM(1,2)",
+    "Hammer",
+  ].entries()) {
+    const response = await page.request.post(url + "/api/equipment", {
+      data: {
+        name,
+        assetId: "TOOLS-" + index,
+        category: "Tools",
+        condition: index === 2 ? "Needs repair" : "Good",
+      },
+    });
+    assert.equal(response.status(), 201);
+  }
+  await page.getByTitle("Refresh").click();
+  await page.getByText("TOOLS-0").waitFor();
+  await page.getByLabel("Search").fill("Tools");
+  await page.getByLabel("Availability").selectOption("Available");
+  const filtered = page.waitForEvent("download");
+  await click("Export CSV");
+  const toolsCsv = await readFile(await (await filtered).path(), "utf8");
+  assert.equal(toolsCsv.trim().split("\r\n").length, 3);
+  assert.ok(toolsCsv.includes('"Drill, ""Pro"""'));
+  assert.ok(toolsCsv.includes(`"'=SUM(1,2)"`));
+  assert.ok(!toolsCsv.includes("Hammer"));
   await page.getByLabel("Search").fill(id);
   const downloaded = page.waitForEvent("download");
   await click("Export CSV");

@@ -11,6 +11,8 @@ BorrowBase helps a small team lend shared cameras, laptops and other equipment. 
 Use Node.js 24 LTS and npm. From the repository root, run
 
 ```sh
+git clone https://github.com/Mrud10/BorrowBase.git
+cd BorrowBase
 npm ci
 npm run demo
 ```
@@ -59,4 +61,11 @@ The app is intended for one small team. It loads the catalogue and accessible hi
 
 ## AI development experience
 
-Codex assisted with the initial application and tests. The [Code0 activity log](CODE0_USAGE.md) contains prompts for the developer to run in the Code0 VS Code extension. Verified Code0 results are pending.
+Codex assisted with the implementation and operated the Code0 VS Code extension using its Codex CLI provider. Three read-only exchanges helped refine four development tasks. The [activity log](CODE0_USAGE.md) includes the [chat screenshot](docs/code0.png), implementation details and independent checks.
+
+| Task | Code0 suggestion | Verified outcome |
+| --- | --- | --- |
+| CSV export | Combine quoted names, a formula and an unavailable item | Edge downloaded two correctly escaped rows and excluded the unavailable tool |
+| Member privacy | Compare returned IDs for two borrowers | Each account saw only its own request for the same item |
+| Approval race | Match the winner to the stored borrower and asset | MongoDB agreed with the successful HTTP response and rejected the competitor |
+| Keyboard access | Restore focus on dialog dismissal | Enter opened Review and Escape returned focus to the same button |
