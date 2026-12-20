@@ -164,6 +164,30 @@ test("Member and admin lifecycle against MongoDB", async (t) => {
   await admin("loans/" + fresh._id, { action: "reject" }, 200, "PATCH");
   await admin("equipment/" + equipment, { archived: true }, 200, "PATCH");
   assert.equal((await a("workspace")).equipment.length, 0);
+  await t.test(
+    "archiving cannot leave a pending loan on an archived camera",
+    async () => {
+      const camera = await admin("equipment", { ...asset, assetId: "C2" }, 201);
+      const [requestStatus, archiveStatus] = await Promise.all([
+        a("loans", { ...req, equipment: camera._id }, 0),
+        admin("equipment/" + camera._id, { archived: true }, 0, "PATCH"),
+      ]);
+      const stored = await Equipment.findById(camera._id);
+      const loans = (await Loan.find({ equipment: camera._id })).map(
+        (loan) => loan.status,
+      );
+      assert.equal(stored.busy, false);
+      if (requestStatus === 201) {
+        assert.equal(archiveStatus, 409);
+        assert.equal(stored.archived, false);
+        assert.deepEqual(loans, ["Pending"]);
+      } else {
+        assert.deepEqual([requestStatus, archiveStatus], [409, 200]);
+        assert.equal(stored.archived, true);
+        assert.deepEqual(loans, []);
+      }
+    },
+  );
   await a("logout", {});
   await a("workspace", undefined, 401);
 });

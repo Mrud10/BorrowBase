@@ -1,6 +1,8 @@
 # BorrowBase
 
-BorrowBase helps a small team lend shared cameras, laptops and other equipment. Members can see availability and request a loan. Administrators can issue equipment, track overdue loans and flag damage when an item comes back.
+Two people want the same camera for a shoot. Both can request it, but once an admin approves one request, BorrowBase closes the other. If the camera comes back with a cracked lens, the admin can mark it **Needs repair** so nobody borrows it by mistake.
+
+BorrowBase is a small MERN app for teams that share equipment. Members can browse the catalogue and track their own requests. Admins can manage inventory, see what's overdue and export a filtered equipment list.
 
 ![BorrowBase dashboard with pending requests, inventory and due dates](docs/dashboard.png)
 
@@ -8,7 +10,7 @@ BorrowBase helps a small team lend shared cameras, laptops and other equipment. 
 
 ## Run a local demo
 
-Use Node.js 24 LTS and npm. From the repository root, run
+Use Node.js 24 LTS and npm. To get a fresh copy and start the demo, run
 
 ```sh
 git clone https://github.com/Mrud10/BorrowBase.git
@@ -19,7 +21,7 @@ npm run demo
 
 Open [BorrowBase](http://127.0.0.1:3000). The first run downloads MongoDB if it is missing from the cache. Allow roughly 800 MB for the Windows download plus space for extraction. The demo uses a local single-node replica set on port 27087, stores data in `.local/demo` and seeds an empty user collection. Stop with Ctrl+C. Keep this demo on localhost because its logins are public.
 
-1. Choose **Member demo** and open Equipment. Find an available asset without an existing request, select Request and enter a purpose and duration of 1–30 days.
+1. Choose **Member demo** and open Equipment. On a fresh demo, search for the Nikon Z6 II. Select Request, enter a purpose and choose a duration of 1–30 days. If someone has already borrowed the Nikon, pick any available item.
 2. Sign out using the icon beside your name and choose **Admin demo**. Open Requests, review the purpose and approve. This starts the loan immediately and rejects competing requests.
 3. Open Active loans and record a return with **Needs repair**. Check History and confirm that the equipment cannot be borrowed. Edit its condition to Good once repaired.
 4. Try adding an item with a duplicate asset ID. The form should stay open and explain the conflict. Filter the catalogue and choose **Export CSV** to download only the visible equipment.
@@ -61,10 +63,13 @@ The app is intended for one small team. It loads the catalogue and accessible hi
 
 ## AI development experience
 
-Codex assisted with the implementation and operated the Code0 VS Code extension using its Codex CLI provider. Three read-only exchanges helped refine four development tasks. The [activity log](CODE0_USAGE.md) includes the [chat screenshot](docs/code0.png), implementation details and independent checks.
+One question for Code0 was why requesting a camera changes its revision before anyone checks it out. That led to a new test for a member requesting the camera just as an admin archives it. Code0 initially mixed this up with approving two loans. The [development notes](CODE0_USAGE.md) cover the follow-up, screenshots and how each suggestion was checked.
+
+Codex operated the Code0 VS Code extension with its Codex CLI provider, implemented the changes and ran the tests separately.
 
 | Task | Code0 suggestion | Verified outcome |
 | --- | --- | --- |
+| Request during archival | Check both possible outcomes in MongoDB | The test rules out a pending request on an archived camera |
 | CSV export | Combine quoted names, a formula and an unavailable item | Edge downloaded two correctly escaped rows and excluded the unavailable tool |
 | Member privacy | Compare returned IDs for two borrowers | Each account saw only its own request for the same item |
 | Approval race | Match the winner to the stored borrower and asset | MongoDB agreed with the successful HTTP response and rejected the competitor |
